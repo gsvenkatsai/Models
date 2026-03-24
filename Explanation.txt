@@ -1,0 +1,115 @@
+Why straight lines in logistic regression?
+Logistic regression computes a weighted sum of features:
+z = w1*x1 + w2*x2 + bias
+Setting z = 0 gives you the boundary — which is always a straight line in 2D. It physically cannot draw a curve. That's what "linear model" means.
+Why is red (setosa) cleanly separated but green and blue are mixed?
+Setosa is naturally different — it has shorter, wider sepals. So a straight line can cut it off cleanly from the other two.
+Versicolor (green) and virginica (blue) are very similar in sepal length and width. They overlap in 2D space. No straight line can cleanly separate them — so logistic regression does its best and draws a line through the middle of the overlap.
+Why does accuracy still come out 93%?
+Because in the full 4-feature space (petal length and petal width included), green and blue become much more separable. The 2D plot only shows 2 features — the overlap you see is real but the model uses 4 features when actually predicting.z
+
+
+
+SVM (RBF) — Decision Boundary
+Look at your plot. The boundary is a smooth curve, not a straight line.
+Why a curve?
+Regular SVM can only draw a straight line. But Iris data (versicolor vs virginica) is not linearly separable — no straight line can cleanly divide them. RBF kernel solves this by using the formula:
+K(x, y) = exp(-gamma * ||x - y||²)
+This measures similarity between points. Points close together = similar = same side of boundary. Points far apart = different sides. The result when projected back to 2D is a smooth curve.
+Why are green and blue still mixed?
+That is not the model failing. Those two classes genuinely overlap in sepal length vs sepal width space. No model — no matter how powerful — can perfectly separate them using only these 2 features. SVM is finding the best possible curve given that overlap.
+Why is SVM your best model (96.67% test accuracy)?
+Two reasons:
+
+The curve fits the data's natural shape better than a straight line
+SVM maximises the margin — it doesn't just find any boundary, it finds the boundary that is furthest from all points on both sides. This makes it more robust on unseen data.
+
+Train vs Test accuracy:
+Train: 96.67%
+Test:  96.67%
+Identical — zero overfitting. This is the healthiest result among all your classifiers
+
+
+
+Decision Tree — Decision Boundary
+Look at your plot. The boundary is made of rectangular blocks — only horizontal and vertical cuts, no curves, no diagonal lines.
+Why only right angles?
+A decision tree works by asking one question at a time:
+if sepal_length > 0.5:
+    go right
+else:
+    go left
+Every split is on one feature at a time with a threshold. In 2D that always produces a horizontal or vertical line. Stack multiple splits together and you get the blocky staircase pattern you see.
+Why does it look more complex than logistic regression?
+Because the tree makes many splits. With max_depth=4 it can make up to 4 levels of splits — producing up to 16 rectangular regions. Each rectangle is a leaf node with a predicted class. The more splits, the more the boundary wraps around individual training points.
+The overfitting signal:
+Train: 98.89%   ← highest of all models
+Val:   96.67%
+Test:  93.33%   ← drops on unseen data
+Train accuracy is the highest of all your models. But test accuracy drops to 93.33% — same as logistic regression. Those extra rectangular cuts that boosted training performance don't generalise. The model memorised some noise in the training data.
+This is exactly what max_depth=4 was there to control — without it the tree would hit 100% train accuracy and perform even worse on test.
+
+
+
+Linear Regression — Predicted vs Actual
+Look at your top-left plot. Points should hug the red dashed line for a perfect model.
+What you see:
+Points from 0 to ~4 ($400k) follow the trend reasonably — the model works for average-priced houses. But two things stand out.
+The vertical spike at x=5:
+The dataset has a hard price cap at $500k. Every house worth more than $500k is recorded as exactly $500k. So at x=5 you get a dense vertical cluster of points — many different predicted values for the same actual value. The model has no way to know the true price was higher, so predictions scatter wildly there.
+Points falling below the line at x > 5:
+For expensive houses the model consistently underpredicts. There are very few training examples above $500k so the model never learned what drives high prices. When it encounters them at test time it plays it safe and predicts lower.
+Metrics confirm this:
+Train R²: 0.6121
+Val   R²: 0.5920
+Test  R²: 0.5955
+R² of 0.59 means the model explains 59% of the variance in house prices. Decent for a linear model but the non-linear relationship in the data is the ceiling it can't break through.
+
+
+
+Linear Regression — Residuals vs Predicted
+Look at your top-right plot. The x-axis is predicted value, y-axis is the error (actual minus predicted).
+What a good residual plot looks like:
+Points randomly scattered around the zero line with no pattern — meaning the model's errors are random, not systematic.
+What you actually see:
+A diagonal funnel shape. Residuals are positive on the left and go negative as predicted value increases. This is not random — it is a clear pattern.
+What it means:
+Low predicted value  → positive residual  → model underpredicts cheap houses
+High predicted value → negative residual  → model overpredicts expensive houses
+The model is systematically wrong in opposite directions depending on price range. This is called heteroscedasticity — the error is not constant, it changes with the predicted value.
+Why does this happen?
+Because house price is a non-linear problem. The relationship between features like median income and house price is not a straight line — it curves, especially at high values. Linear regression forces a straight line through this curved relationship. The residual pattern is the visible proof of that mismatch.
+The funnel also getting wider at high values means the model becomes increasingly uncertain for expensive houses — again because it has seen very few of them during training.
+
+
+
+SVR (Linear) — Predicted vs Actual
+Look at your bottom-left plot. It looks almost identical to the Linear Regression plot above it.
+Why do they look the same?
+Both are linear models. Both draw a straight hyperplane through the feature space. The fundamental shape of the predictions will always be similar when the underlying model is linear.
+So what is actually different?
+Linear Regression minimises the sum of squared errors — every single point contributes to the loss, including outliers. One extreme house price can pull the entire line.
+SVR works differently. It defines a margin (called epsilon) around the prediction:
+Points inside the margin → ignored, zero loss
+Points outside the margin → penalised
+This means SVR only cares about points it gets badly wrong. Outliers inside the margin don't affect the boundary at all. This makes SVR more robust.
+You can see this in the metrics:
+               MAE    R²
+Linear Reg:   0.5338  0.5955
+SVR Linear:   0.5195  0.5700
+SVR has lower MAE — it avoids large individual errors better than linear regression. But its R² is slightly lower — it sacrifices some overall fit to gain that robustness. Neither is strictly better, they optimise for different things.
+The vertical spike at x=5 is still there — that is a dataset problem, not a model problem. Both models are equally affected by the price cap.
+
+
+
+SVR (Linear) — Residuals vs Predicted
+Look at your bottom-right plot. Compare it directly to the Linear Regression residual plot above it.
+They look nearly identical — same funnel shape, same direction.
+This confirms what the metrics already told us — both models have the same fundamental weakness. They are both linear, so they both fail in the same way on this non-linear dataset.
+The small differences:
+The SVR residual funnel is slightly tighter — fewer extreme outliers at the edges. This is the epsilon margin doing its job. Points inside the margin don't influence the model, so SVR is less dragged around by extreme houses. The result is slightly cleaner residuals but the same overall pattern.
+What the funnel shape is telling you across both models:
+Cheap houses  → model overpredicts  → positive residuals
+Mid houses    → model is close      → near zero
+Expensive     → model underpredicts → negative residuals
+This systematic pattern will not go away no matter how much you tune a linear model. To fix it you need a model that can capture non-linear relationships — Random Forest, XGBoost, or a neural network would all produce a much more randomly scattered residual plot on this dataset.
